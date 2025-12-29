@@ -108,6 +108,7 @@
         .status-dirty { background-color: #d1ecf1; color: #0c5460; }
         .status-extra { background-color: #e2e3e5; color: #383d41; }
         .status-ok { background-color: #c3e6cb; color: #155724; }
+        .status-alarm { background-color: #f8d7da; color: #721c24; font-weight: bold; }
         .progress-bar { height: 8px; background: #e1e8ed; width: 100%; margin-bottom: 20px; }
         .progress-fill { height: 100%; background: #3498db; width: 0%; transition: 0.5s; }
         .file-upload-area {
@@ -173,6 +174,30 @@
             gap: 10px;
             margin-top: 15px;
         }
+        .selection-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .selection-control-btn {
+            background: #6c757d;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .selection-control-btn:hover {
+            background: #5a6268;
+            transform: translateY(-1px);
+        }
         @keyframes slideDown {
             from { opacity: 0; transform: translateY(-10px); }
             to { opacity: 1; transform: translateY(0); }
@@ -184,6 +209,7 @@
             .record-content { flex-direction: column; align-items: flex-start; }
             .record-actions { margin-top: 10px; width: 100%; }
             .quick-actions { flex-direction: column; }
+            .selection-controls { flex-direction: column; }
         }
     </style>
 </head>
@@ -296,6 +322,7 @@
                                     <option value="EXTRA ADDR">EXTRA ADDR</option>
                                     <option value="OK">OK</option>
                                     <option value="REPARADO">REPARADO</option>
+                                    <option value="ALARM">ALARM</option>
                                 </select>
                             </div>
                             <div class="form-group">
@@ -323,6 +350,7 @@
                                     <option value="EXTRA ADDR">EXTRA ADDR</option>
                                     <option value="OK">OK</option>
                                     <option value="REPARADO">REPARADO</option>
+                                    <option value="ALARM">ALARM</option>
                                 </select>
                             </div>
                             
@@ -333,6 +361,7 @@
                                 <button class="quick-action-btn" onclick="setBatchStatus('REPARADO')">REPARADO</button>
                                 <button class="quick-action-btn" onclick="setBatchStatus('FAULT')">FAULT</button>
                                 <button class="quick-action-btn" onclick="setBatchStatus('MISSING')">MISSING</button>
+                                <button class="quick-action-btn" onclick="setBatchStatus('ALARM')">ALARM</button>
                             </div>
                         </div>
                     </div>
@@ -383,6 +412,7 @@
                                 <option value="EXTRA ADDR">EXTRA ADDR</option>
                                 <option value="OK">OK</option>
                                 <option value="REPARADO">REPARADO</option>
+                                <option value="ALARM">ALARM</option>
                                 <option value="custom">OTRO...</option>
                             </select>
                             <input type="text" id="customFault" style="display:none; margin-top:5px;" placeholder="Especifique falla">
@@ -409,6 +439,29 @@
                             <i class="fas fa-info-circle"></i> Selecciona registros para editar individual o en masa
                         </div>
                     </div>
+                    
+                    <!-- Botones de control de selección -->
+                    <div class="selection-controls">
+                        <button class="selection-control-btn" onclick="selectAllRecords()">
+                            <i class="fas fa-check-square"></i> Seleccionar Todos
+                        </button>
+                        <button class="selection-control-btn" onclick="selectAllWithStatus('REVISAR')">
+                            <i class="fas fa-eye"></i> Seleccionar REVISAR
+                        </button>
+                        <button class="selection-control-btn" onclick="selectAllWithStatus('FAULT')">
+                            <i class="fas fa-exclamation-triangle"></i> Seleccionar FAULT
+                        </button>
+                        <button class="selection-control-btn" onclick="selectAllWithStatus('ALARM')">
+                            <i class="fas fa-bell"></i> Seleccionar ALARM
+                        </button>
+                        <button class="selection-control-btn" onclick="selectAllWithStatus('MISSING')">
+                            <i class="fas fa-question-circle"></i> Seleccionar MISSING
+                        </button>
+                        <button class="selection-control-btn" onclick="invertSelection()">
+                            <i class="fas fa-exchange-alt"></i> Invertir Selección
+                        </button>
+                    </div>
+                    
                     <div id="recordsContainer" style="margin-top:15px; max-height: 500px; overflow-y: auto;"></div>
                 </div>
 
@@ -600,6 +653,7 @@
             if (falla === 'DIRTY') return 'status-dirty';
             if (falla === 'EXTRA ADDR') return 'status-extra';
             if (falla === 'OK' || falla === 'REPARADO') return 'status-ok';
+            if (falla === 'ALARM') return 'status-alarm';
             return 'status-review';
         }
 
@@ -676,6 +730,45 @@
                 selectedRecords.add(i);
             }
             renderRecords();
+            showNotification(`Todos los registros (${records.length}) seleccionados`, 'success');
+        }
+
+        // Función para seleccionar todos los registros con un estado específico
+        function selectAllWithStatus(status) {
+            selectedRecords = new Set();
+            let count = 0;
+            
+            for (let i = 0; i < records.length; i++) {
+                if (records[i].falla === status) {
+                    selectedRecords.add(i);
+                    count++;
+                }
+            }
+            
+            renderRecords();
+            
+            if (count > 0) {
+                showNotification(`${count} registros con estado "${status}" seleccionados`, 'success');
+            } else {
+                showNotification(`No hay registros con estado "${status}"`, 'error');
+            }
+        }
+
+        // Función para invertir la selección
+        function invertSelection() {
+            const newSelected = new Set();
+            let count = 0;
+            
+            for (let i = 0; i < records.length; i++) {
+                if (!selectedRecords.has(i)) {
+                    newSelected.add(i);
+                    count++;
+                }
+            }
+            
+            selectedRecords = newSelected;
+            renderRecords();
+            showNotification(`Selección invertida: ${count} registros seleccionados`, 'success');
         }
 
         // Función para deseleccionar todos los registros
@@ -1044,7 +1137,7 @@
             }
         }
 
-        // Analizar contenido del archivo - MEJORADO para extraer ubicación (piso)
+        // Analizar contenido del archivo - MEJORADO para extraer ubicación (piso) y SIN LÍMITE
         function parseContent(text) {
             // Reiniciar registros existentes
             records = [];
